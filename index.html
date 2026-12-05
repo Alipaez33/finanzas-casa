@@ -49,6 +49,12 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   <div class="brand"><b>Finanzas de casa</b> · ahorro y gastos</div>
   <div class="st" id="st" aria-live="polite"><i></i><span id="stTxt">Guardado en este iPhone</span></div>
 </header>
+<style>
+.nudge{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:8px auto 0;padding:10px 14px;border-radius:14px;background:#3a1f35;border:1px solid #5b2f4f;font-size:14px;color:var(--lav)}
+.nudge[hidden]{display:none}
+.nudge button{min-height:36px;padding:0 12px;font-size:14px;background:var(--rose);border-color:var(--rose);color:#2a0f18;font-weight:600}
+</style>
+<div class="wrap"><p class="nudge" id="nudge" hidden><span id="nudgeTxt"></span><button id="nudgeBtn">Guardar en iCloud</button></p></div>
 
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:end;padding-block:clamp(18px,3vw,36px) clamp(22px,3vw,40px)}
@@ -196,6 +202,8 @@ details[open] summary::after{content:"–"}
 textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:13px/1.4 ui-monospace,Menlo,monospace;padding:10px;margin-top:10px}
 .msg{font-size:14px;color:var(--lav);min-height:20px;margin:8px 0 0}
 .warn{background:#5a1f2c;border-color:#7a2a3c}
+.lbtn{display:inline-flex;align-items:center;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 16px;font-weight:500;cursor:pointer}
+.acts .pri{background:var(--rose);border-color:var(--rose);color:#2a0f18;font-weight:600}
 @media(max-width:600px){.set{grid-template-columns:1fr}}
 </style>
 <section class="wrap more">
@@ -213,7 +221,10 @@ textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid var(--l
   <details>
     <summary>Copia de seguridad</summary>
     <div class="dbody">
-      <p class="hint" style="margin-top:0">Guarda de vez en cuando una copia de tus datos (por ejemplo, en Notas). Para recuperarlos, pégala aquí y pulsa Restaurar.</p>
+      <p class="hint" style="margin-top:0">Guarda una copia una vez al mes. Al tocar <b>Guardar en iCloud</b>, elige <b>«Guardar en Archivos»</b> y luego <b>iCloud Drive</b>. Si cambias de iPhone, la recuperas con <b>Restaurar desde archivo</b>.</p>
+      <p class="msg" id="bkLast"></p>
+      <div class="acts"><button class="pri" id="bkSave">Guardar en iCloud</button><label class="lbtn" for="bkFile">Restaurar desde archivo</label><input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden></div>
+      <p class="hint">Otras opciones:</p>
       <div class="acts"><button id="bkCopy">Copiar mis datos</button><button id="bkRest">Restaurar desde el texto</button><button id="delMes" class="warn">Vaciar este mes</button></div>
       <textarea id="bk" placeholder="Pega aquí una copia de seguridad" aria-label="Copia de seguridad"></textarea>
       <p class="msg" id="bkMsg" aria-live="polite"></p>
@@ -262,7 +273,7 @@ const win=()=>Array.from({length:S.meta.meses},(_,i)=>addM(S.meta.inicio,i));
 /* ---------- guardado en este iPhone ---------- */
 let tmr;
 function status(t,on){$('stTxt').textContent=t;$('st').classList.toggle('on',!!on)}
-function save(){S.ts=Date.now();clearTimeout(tmr);tmr=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify(S));status('Guardado en este iPhone',true)}catch(e){status('No se pudo guardar')}},400)}
+function save(){S.ts=Date.now();clearTimeout(tmr);tmr=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify(S));status('Guardado en este iPhone',true)}catch(e){status('No se pudo guardar')}if(typeof renderBk==='function')renderBk()},400)}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 window.addEventListener('pagehide',()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}});
 /* ---------- formulario ---------- */
@@ -370,7 +381,35 @@ $('bkRest').addEventListener('click',()=>{try{const o=JSON.parse($('bk').value);
 let armed=false;
 $('delMes').addEventListener('click',()=>{if(!armed){armed=true;$('delMes').textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{armed=false;$('delMes').textContent='Vaciar este mes'},4000);return}armed=false;$('delMes').textContent='Vaciar este mes';delete S.meses[cur];save();renderForm();renderStats();say('Mes vaciado.')});
 
-function renderAll(){renderSet();renderForm();renderStats()}
+/* ---------- copia en iCloud ---------- */
+const LB='finanzas-casa-ultima-copia';
+function lastBk(){try{return +localStorage.getItem(LB)||0}catch(e){return 0}}
+function renderBk(){
+  const t=lastBk(),has=Object.keys(S.meses).length>0,days=t?Math.floor((Date.now()-t)/864e5):null;
+  $('bkLast').textContent=t?'Última copia: '+new Date(t).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})+(days?' (hace '+days+(days>1?' días)':' día)'):' (hoy)'):'Todavía no has guardado ninguna copia.';
+  const nd=has&&(days===null||days>=30);$('nudge').hidden=!nd;
+  if(nd)$('nudgeTxt').textContent=days===null?'Aún no has guardado una copia de tus datos.':'Hace '+days+' días que no guardas una copia.';
+}
+async function saveCloud(){
+  const d=new Date(),name='Finanzas-copia-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.json';
+  const body=JSON.stringify(S),file=new File([body],name,{type:'application/json'});
+  const mark=()=>{try{localStorage.setItem(LB,String(Date.now()))}catch(e){}renderBk()};
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});mark();say('Copia lista. Si elegiste «Guardar en Archivos» → iCloud Drive, ya está en la nube.');return}
+  }catch(e){if(e&&e.name==='AbortError'){say('No se guardó la copia.');return}}
+  try{const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);mark();say('Copia descargada: muévela a iCloud Drive desde la app Archivos.')}
+  catch(e){$('bk').value=body;$('bk').select();say('Copia este texto y guárdalo en Notas.')}
+}
+$('bkSave').addEventListener('click',saveCloud);
+$('nudgeBtn').addEventListener('click',()=>{const d=$('bkSave').closest('details');if(d)d.open=true;saveCloud()});
+$('bkFile').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  try{const o=JSON.parse(await f.text());if(!o||!o.meta)throw 0;S=clean(o);save();renderAll();say('Datos restaurados desde '+f.name+' ✓')}
+  catch(err){say('Ese archivo no es una copia válida de Finanzas.')}
+  e.target.value='';
+});
+
+function renderAll(){renderSet();renderForm();renderStats();renderBk()}
 renderAll();status('Guardado en este iPhone',true);
 }
 </script>
