@@ -90,7 +90,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 <style>
 .mbar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-block:1px solid var(--line)}
 .mbar .wrap{display:flex;align-items:center;gap:10px;padding-block:8px}
-.mbar h2{font-weight:500;font-size:22px;flex:1;text-align:center;text-transform:capitalize}
+.mbar h2{font-weight:500;font-size:clamp(17px,5vw,22px);flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mbar button{width:44px;padding:0;font-size:20px}
 #hoy{width:auto;padding:0 14px;font-size:14px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-block:20px 8px}
@@ -268,7 +268,7 @@ window.addEventListener('pagehide',()=>{try{localStorage.setItem(LS,JSON.stringi
 /* ---------- formulario ---------- */
 function renderForm(){
   const m=G(cur);
-  $('mes').textContent=mName(cur);
+  $('mes').textContent=(t=>t.charAt(0).toUpperCase()+t.slice(1))(mName(cur));
   $('ingList').innerHTML=m.ing.map((x,i)=>`<div class="row ing"><input class="lbl" data-i="${i}" data-f="c" value="${esc(x.c)}" placeholder="Concepto" aria-label="Concepto del ingreso"><input class="amt" inputmode="decimal" data-i="${i}" data-f="v" value="${show(x.v)}" placeholder="0" aria-label="Importe"><button class="x" data-del="${i}" aria-label="Quitar ingreso">×</button></div>`).join('')||'<p class="empty">Sin ingresos anotados.</p>';
   $('gasList').innerHTML=CATS.map(([k,l])=>`<label class="row"><span>${l}</span><input class="amt" inputmode="decimal" data-g="${k}" value="${show(m.gas[k])}" placeholder="0"></label>`).join('');
   $('ah').value=show(m.ah);
